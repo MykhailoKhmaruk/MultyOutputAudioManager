@@ -20,8 +20,12 @@ public sealed class AppSettings
     /// <summary>UI language code (pt/en/zh/uk/es/ru); empty = pick from the system on first start.</summary>
     public string Language { get; set; } = "";
     public string CycleHotkey { get; set; } = "Ctrl+Alt+F10";
+    public string CycleBackHotkey { get; set; } = "";
     public string FlyoutHotkey { get; set; } = "Ctrl+Alt+F11";
     public bool CheckForUpdates { get; set; } = true;
+    public bool ShowNotifications { get; set; } = true;
+    /// <summary>Key = MMDevice.ID, value = gesture that jumps the active app straight to that device.</summary>
+    public Dictionary<string, string> DeviceHotkeys { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 internal sealed class SettingsStore
@@ -46,6 +50,7 @@ internal sealed class SettingsStore
                 if (loaded != null)
                 {
                     loaded.Rules = new Dictionary<string, RouteRule>(loaded.Rules ?? new(), StringComparer.OrdinalIgnoreCase);
+                    loaded.DeviceHotkeys = new Dictionary<string, string>(loaded.DeviceHotkeys ?? new(), StringComparer.OrdinalIgnoreCase);
                     Settings = loaded;
                 }
             }

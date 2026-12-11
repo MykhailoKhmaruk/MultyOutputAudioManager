@@ -21,9 +21,18 @@
     </Window.Resources>
 
     <DockPanel Margin="20,8,20,16">
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-            <Button Style="{StaticResource FlatButton}" Content="{l:Tr settings.close}" Click="Close_Click" MinWidth="90" />
-        </StackPanel>
+        <Grid DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock VerticalAlignment="Center" Cursor="Hand" MouseLeftButtonUp="Author_Click"
+                       Foreground="{DynamicResource SubtleFgBrush}" FontSize="11">
+                <Run Text="{l:Tr settings.author}" />
+                <Run Text="LinkedIn" TextDecorations="Underline" />
+            </TextBlock>
+            <Button Grid.Column="1" Style="{StaticResource FlatButton}" Content="{l:Tr settings.close}" Click="Close_Click" MinWidth="90" />
+        </Grid>
 
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel>
@@ -49,6 +58,8 @@
                                   Checked="AutoStart_Changed" Unchecked="AutoStart_Changed" />
                         <CheckBox x:Name="RememberCheck" Style="{StaticResource FlatCheck}" Content="{l:Tr settings.remember}"
                                   Checked="Remember_Changed" Unchecked="Remember_Changed" />
+                        <CheckBox x:Name="NotificationsCheck" Style="{StaticResource FlatCheck}" Content="{l:Tr settings.notifications}"
+                                  Checked="Notifications_Changed" Unchecked="Notifications_Changed" />
                     </StackPanel>
                 </Border>
 
@@ -63,17 +74,46 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <TextBlock Text="{l:Tr settings.cycle}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,12,4" />
                         <TextBox x:Name="CycleHotkeyBox" Grid.Column="1" Style="{StaticResource FlatTextBox}" IsReadOnly="True"
-                                 Margin="0,4" PreviewKeyDown="Hotkey_PreviewKeyDown" Tag="cycle" />
-                        <TextBlock Grid.Row="1" Text="{l:Tr settings.flyout}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,12,4" />
-                        <TextBox x:Name="FlyoutHotkeyBox" Grid.Row="1" Grid.Column="1" Style="{StaticResource FlatTextBox}" IsReadOnly="True"
-                                 Margin="0,4" PreviewKeyDown="Hotkey_PreviewKeyDown" Tag="flyout" />
-                        <TextBlock x:Name="HotkeyStatus" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,6,0,0" FontSize="11" TextWrapping="Wrap"
+                                 Margin="0,4" PreviewKeyDown="Hotkey_PreviewKeyDown"
+                                 GotFocus="Hotkey_GotFocus" LostFocus="Hotkey_LostFocus" Tag="cycle" />
+                        <TextBlock Grid.Row="1" Text="{l:Tr settings.cycleBack}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,12,4" />
+                        <TextBox x:Name="CycleBackHotkeyBox" Grid.Row="1" Grid.Column="1" Style="{StaticResource FlatTextBox}" IsReadOnly="True"
+                                 Margin="0,4" PreviewKeyDown="Hotkey_PreviewKeyDown"
+                                 GotFocus="Hotkey_GotFocus" LostFocus="Hotkey_LostFocus" Tag="cycleBack" />
+                        <TextBlock Grid.Row="2" Text="{l:Tr settings.flyout}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,4,12,4" />
+                        <TextBox x:Name="FlyoutHotkeyBox" Grid.Row="2" Grid.Column="1" Style="{StaticResource FlatTextBox}" IsReadOnly="True"
+                                 Margin="0,4" PreviewKeyDown="Hotkey_PreviewKeyDown"
+                                 GotFocus="Hotkey_GotFocus" LostFocus="Hotkey_LostFocus" Tag="flyout" />
+                        <TextBlock x:Name="HotkeyStatus" Grid.Row="3" Grid.ColumnSpan="2" Margin="0,6,0,0" FontSize="11" TextWrapping="Wrap"
                                    Foreground="{DynamicResource SubtleFgBrush}" />
                     </Grid>
                 </Border>
+
+                <TextBlock Style="{StaticResource SectionHeader}" Text="{l:Tr settings.deviceHotkeys}" />
+                <TextBlock x:Name="NoDevicesText" Margin="2,0,0,6" Foreground="{DynamicResource SubtleFgBrush}" TextWrapping="Wrap"
+                           Text="{l:Tr settings.noDevices}" />
+                <ItemsControl x:Name="DeviceHotkeysList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Card}" Margin="0,3">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="170" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                    <TextBox Grid.Column="1" Style="{StaticResource FlatTextBox}" IsReadOnly="True" Text="{Binding Hotkey, Mode=OneWay}"
+                                             PreviewKeyDown="DeviceHotkey_PreviewKeyDown"
+                                             GotFocus="Hotkey_GotFocus" LostFocus="Hotkey_LostFocus" Tag="{Binding DeviceId}" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
                 <TextBlock Style="{StaticResource SectionHeader}" Text="{l:Tr settings.updates}" />
                 <Border Style="{StaticResource Card}">

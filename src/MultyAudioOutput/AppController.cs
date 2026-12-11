@@ -11,11 +11,15 @@ using MultyAudioOutput.Views;
 
 namespace MultyAudioOutput;
 
+public sealed record DeviceHotkeyRow(int Number, string DeviceId, string DeviceName, string Hotkey);
+
 /// <summary>Wires the tray icon, flyout, rules, hotkeys and the polling timer together.</summary>
 internal sealed class AppController : IAppActions, IDisposable
 {
     private const int HotkeyCycleId = 1;
     private const int HotkeyFlyoutId = 2;
+    private const int HotkeyCycleBackId = 3;
+    private const int DeviceHotkeyIdBase = 100;
 
     private readonly Application _app;
     private readonly AudioService _audio = new();
@@ -31,6 +35,8 @@ internal sealed class AppController : IAppActions, IDisposable
     private UpdateInfo? _pendingUpdate;
     private Version? _notifiedVersion;
     private bool _installing;
+    private readonly Dictionary<string, int> _deviceHotkeyIds = new(StringComparer.OrdinalIgnoreCase);
+    private int _nextDeviceHotkeyId = DeviceHotkeyIdBase;
 
     public AppController(Application app)
     {
@@ -191,18 +197,37 @@ internal sealed class AppController : IAppActions, IDisposable
     {
         if (_hotkeys is null) return;
         var failed = new List<string>();
-        if (!_hotkeys.Register(HotkeyCycleId, Settings.CycleHotkey, CycleForegroundApp)) failed.Add(Settings.CycleHotkey);
+        if (!_hotkeys.Register(HotkeyCycleId, Settings.CycleHotkey, () => CycleForegroundApp(forward: true))) failed.Add(Settings.CycleHotkey);
+        if (!_hotkeys.Register(HotkeyCycleBackId, Settings.CycleBackHotkey, () => CycleForegroundApp(forward: false))) failed.Add(Settings.CycleBackHotkey);
         if (!_hotkeys.Register(HotkeyFlyoutId, Settings.FlyoutHotkey, ToggleFlyout)) failed.Add(Settings.FlyoutHotkey);
+
+        foreach (var (deviceId, gesture) in Settings.DeviceHotkeys)
+        {
+            var id = GetOrCreateDeviceHotkeyId(deviceId);
+            if (!_hotkeys.Register(id, gesture, () => SwitchForegroundAppToDevice(deviceId))) failed.Add(gesture);
+        }
+
         if (showErrors && failed.Count > 0)
             _tray?.ShowWarning(Loc.T("tray.hotkeysTitle"), Loc.F("tray.hotkeysFailed", string.Join(", ", failed)));
     }
 
-    /// <summary>Moves the app of the foreground window to the next output device.</summary>
-    private void CycleForegroundApp()
+    private int GetOrCreateDeviceHotkeyId(string deviceId)
+    {
+        if (!_deviceHotkeyIds.TryGetValue(deviceId, out var id))
+        {
+            id = _nextDeviceHotkeyId++;
+            _deviceHotkeyIds[deviceId] = id;
+        }
+        return id;
+    }
+
+    /// <summary>Moves the app of the foreground window to the next (or previous) output device.</summary>
+    private void CycleForegroundApp(bool forward)
     {
         var pid = Native.GetForegroundProcessId();
         if (pid == 0 || pid == Environment.ProcessId) return;
         var info = _audio.GetProcessInfo(pid);
+        Log.Info($"CycleForegroundApp: foreground pid={pid}, key={info?.Key ?? "<null>"}, path={info?.Path ?? "<null>"}");
         if (info is null) return;
 
         var devices = _audio.GetDevices();
@@ -214,24 +239,78 @@ internal sealed class AppController : IAppActions, IDisposable
         if (string.IsNullOrEmpty(current)) current = _audio.GetDefaultDevice()?.Id ?? "";
 
         int index = devices.FindIndex(d => string.Equals(d.Id, current, StringComparison.OrdinalIgnoreCase));
-        var next = devices[(index + 1) % devices.Count];
+        int step = forward ? 1 : -1;
+        var next = devices[((index + step) % devices.Count + devices.Count) % devices.Count];
 
         Route(info.Key, info.DisplayName, next.Id);
-        _tray?.ShowInfo(Loc.Name(info.DisplayName), Loc.F("tray.soundTo", Loc.Name(next.Name)));
+        if (Settings.ShowNotifications)
+            _tray?.ShowInfo(Loc.Name(info.DisplayName), Loc.F("tray.soundTo", Loc.Name(next.Name)));
+    }
+
+    /// <summary>Jumps the app of the foreground window straight to the given output device.</summary>
+    private void SwitchForegroundAppToDevice(string deviceId)
+    {
+        var pid = Native.GetForegroundProcessId();
+        if (pid == 0 || pid == Environment.ProcessId) return;
+        var info = _audio.GetProcessInfo(pid);
+        if (info is null) return;
+
+        var device = _audio.GetDevices().FirstOrDefault(d => string.Equals(d.Id, deviceId, StringComparison.OrdinalIgnoreCase));
+        if (device is null) return;
+
+        Route(info.Key, info.DisplayName, device.Id);
+        if (Settings.ShowNotifications)
+            _tray?.ShowInfo(Loc.Name(info.DisplayName), Loc.F("tray.soundTo", Loc.Name(device.Name)));
     }
 
     // ---------- settings window API ----------
 
-    public bool SetHotkey(bool cycle, string gesture)
+    public bool SetHotkey(string kind, string gesture)
     {
-        if (cycle) Settings.CycleHotkey = gesture;
-        else Settings.FlyoutHotkey = gesture;
+        switch (kind)
+        {
+            case "cycle": Settings.CycleHotkey = gesture; break;
+            case "cycleBack": Settings.CycleBackHotkey = gesture; break;
+            case "flyout": Settings.FlyoutHotkey = gesture; break;
+            default: return false;
+        }
         _store.Save();
 
         if (_hotkeys is null) return false;
-        return cycle
-            ? _hotkeys.Register(HotkeyCycleId, gesture, CycleForegroundApp)
-            : _hotkeys.Register(HotkeyFlyoutId, gesture, ToggleFlyout);
+        return kind switch
+        {
+            "cycle" => _hotkeys.Register(HotkeyCycleId, gesture, () => CycleForegroundApp(forward: true)),
+            "cycleBack" => _hotkeys.Register(HotkeyCycleBackId, gesture, () => CycleForegroundApp(forward: false)),
+            "flyout" => _hotkeys.Register(HotkeyFlyoutId, gesture, ToggleFlyout),
+            _ => false,
+        };
+    }
+
+    public bool SetDeviceHotkey(string deviceId, string gesture)
+    {
+        if (string.IsNullOrWhiteSpace(gesture))
+            Settings.DeviceHotkeys.Remove(deviceId);
+        else
+            Settings.DeviceHotkeys[deviceId] = gesture;
+        _store.Save();
+
+        if (_hotkeys is null) return false;
+        var id = GetOrCreateDeviceHotkeyId(deviceId);
+        return _hotkeys.Register(id, gesture, () => SwitchForegroundAppToDevice(deviceId));
+    }
+
+    public void SetShowNotifications(bool enabled)
+    {
+        Settings.ShowNotifications = enabled;
+        _store.Save();
+    }
+
+    public List<DeviceHotkeyRow> GetDeviceHotkeyRows()
+    {
+        var devices = _audio.GetDevices();
+        return devices.Select((d, i) => new DeviceHotkeyRow(
+            i + 1, d.Id, d.Name,
+            Settings.DeviceHotkeys.TryGetValue(d.Id, out var g) ? g : "")).ToList();
     }
 
     // ---------- updates ----------
@@ -320,7 +399,7 @@ internal sealed class AppController : IAppActions, IDisposable
             .Select(r => new RuleRow(
                 r.Key,
                 Loc.Name(string.IsNullOrWhiteSpace(r.Value.DisplayName) ? r.Key : r.Value.DisplayName),
-                Loc.I.IsRussian ? "" : $"({r.Key}.exe)",
+                $"({r.Key}.exe)",
                 Loc.Name(string.IsNullOrWhiteSpace(r.Value.DeviceName) ? r.Value.DeviceId : r.Value.DeviceName),
                 present.Contains(r.Value.DeviceId) ? "" : Loc.T("settings.notConnected")))
             .ToList();

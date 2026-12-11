@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Globalization;
 using System.Windows.Data;
 using System.Windows.Markup;
@@ -14,10 +13,6 @@ public sealed record LanguageOption(string Code, string NativeName);
 /// </summary>
 public sealed class Loc : INotifyPropertyChanged
 {
-    public const string RussianEasterEggUrl = "https://www.youtube.com/watch?v=RgdANpB9PnY";
-    private const string Glory1 = "Слава Україні!";
-    private const string Glory2 = "Героям Слава!";
-
     public static Loc I { get; } = new();
 
     /// <summary>Order shown in the pickers. Names stay native so you can always switch back.</summary>
@@ -28,31 +23,29 @@ public sealed class Loc : INotifyPropertyChanged
         new LanguageOption("zh", "中文"),
         new LanguageOption("uk", "Українська"),
         new LanguageOption("es", "Español"),
-        new LanguageOption("ru", "Русский"),
     };
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public event Action? LanguageChanged;
 
     public string Language { get; private set; } = "uk";
-    public bool IsRussian => Language == "ru";
 
     public string this[string key] => T(key);
 
-    /// <summary>System UI language if supported (Russian falls back to English), else English.</summary>
+    /// <summary>System UI language if supported, else English.</summary>
     public static string DefaultLanguage
     {
         get
         {
             var code = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
-            return code != "ru" && Strings.ContainsKey(code) ? code : "en";
+            return Strings.ContainsKey(code) ? code : "en";
         }
     }
 
     /// <summary>Applies a language. <paramref name="userChoice"/> = picked by the user just now (not loaded from settings).</summary>
     public void SetLanguage(string code, bool userChoice)
     {
-        if (code != "ru" && !Strings.ContainsKey(code)) code = "en";
+        if (!Strings.ContainsKey(code)) code = "en";
         bool changed = code != Language;
         Language = code;
 
@@ -62,33 +55,19 @@ public sealed class Loc : INotifyPropertyChanged
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Language)));
             LanguageChanged?.Invoke();
         }
-
-        if (userChoice && code == "ru")
-        {
-            try { Process.Start(new ProcessStartInfo(RussianEasterEggUrl) { UseShellExecute = true }); }
-            catch { /* no browser */ }
-        }
     }
 
     public static string T(string key)
     {
-        if (I.IsRussian) return Glory(key);
         if (Strings.TryGetValue(I.Language, out var table) && table.TryGetValue(key, out var text)) return text;
         return Strings["en"].TryGetValue(key, out var en) ? en : key;
     }
 
     public static string F(string key, params object[] args) =>
-        I.IsRussian ? Glory(key) : string.Format(T(key), args);
+        string.Format(T(key), args);
 
-    /// <summary>Real names (apps, devices) — replaced too when Russian is selected.</summary>
-    public static string Name(string realName) => I.IsRussian ? Glory(realName) : realName;
-
-    private static string Glory(string seed)
-    {
-        int sum = 0;
-        foreach (var c in seed) sum += c;
-        return sum % 2 == 0 ? Glory1 : Glory2;
-    }
+    /// <summary>Real names (apps, devices) shown as-is.</summary>
+    public static string Name(string realName) => realName;
 
     private static readonly Dictionary<string, Dictionary<string, string>> Strings = new()
     {
@@ -137,11 +116,16 @@ public sealed class Loc : INotifyPropertyChanged
             ["settings.general"] = "Загальне",
             ["settings.autostart"] = "Запускати разом з Windows",
             ["settings.remember"] = "Запам'ятовувати вибраний пристрій для кожної програми",
+            ["settings.notifications"] = "Показувати спливаючі повідомлення",
             ["settings.language"] = "Мова",
             ["settings.hotkeys"] = "Гарячі клавіші",
             ["settings.cycle"] = "Перемкнути вихід активної програми на наступний пристрій",
+            ["settings.cycleBack"] = "Перемкнути вихід активної програми на попередній пристрій",
             ["settings.flyout"] = "Показати / сховати панель",
+            ["settings.deviceHotkeys"] = "Гарячі клавіші для пристроїв",
+            ["settings.noDevices"] = "Немає доступних пристроїв виводу.",
             ["settings.hotkeyHint"] = "Клацніть у поле й натисніть комбінацію (з Ctrl / Alt / Shift / Win). Backspace — вимкнути.",
+            ["settings.hotkeyWaiting"] = "Натисніть нову комбінацію клавіш…",
             ["settings.saved"] = "Збережено.",
             ["settings.hotkeyTaken"] = "Не вдалося зареєструвати {0} — комбінація зайнята іншою програмою. Спробуйте іншу.",
             ["settings.off"] = "вимкнено",
@@ -154,6 +138,7 @@ public sealed class Loc : INotifyPropertyChanged
             ["settings.resetButton"] = "Скинути все",
             ["settings.resetConfirm"] = "Видалити всі збережені правила й повернути всі програми на системний пристрій виводу?",
             ["settings.close"] = "Закрити",
+            ["settings.author"] = "Автор",
         },
         ["en"] = new()
         {
@@ -200,11 +185,16 @@ public sealed class Loc : INotifyPropertyChanged
             ["settings.general"] = "General",
             ["settings.autostart"] = "Start with Windows",
             ["settings.remember"] = "Remember the chosen device for each app",
+            ["settings.notifications"] = "Show popup notifications",
             ["settings.language"] = "Language",
             ["settings.hotkeys"] = "Hotkeys",
             ["settings.cycle"] = "Move the active app to the next output device",
+            ["settings.cycleBack"] = "Move the active app to the previous output device",
             ["settings.flyout"] = "Show / hide the panel",
+            ["settings.deviceHotkeys"] = "Per-device hotkeys",
+            ["settings.noDevices"] = "No output devices available.",
             ["settings.hotkeyHint"] = "Click the box and press a combination (with Ctrl / Alt / Shift / Win). Backspace turns it off.",
+            ["settings.hotkeyWaiting"] = "Press the new key combination…",
             ["settings.saved"] = "Saved.",
             ["settings.hotkeyTaken"] = "Couldn't register {0} — another app already uses it. Try a different one.",
             ["settings.off"] = "off",
@@ -217,6 +207,7 @@ public sealed class Loc : INotifyPropertyChanged
             ["settings.resetButton"] = "Reset all",
             ["settings.resetConfirm"] = "Delete all saved rules and send every app back to the system output device?",
             ["settings.close"] = "Close",
+            ["settings.author"] = "Author",
         },
         ["es"] = new()
         {
@@ -263,11 +254,16 @@ public sealed class Loc : INotifyPropertyChanged
             ["settings.general"] = "General",
             ["settings.autostart"] = "Iniciar con Windows",
             ["settings.remember"] = "Recordar el dispositivo elegido para cada aplicación",
+            ["settings.notifications"] = "Mostrar notificaciones emergentes",
             ["settings.language"] = "Idioma",
             ["settings.hotkeys"] = "Atajos de teclado",
             ["settings.cycle"] = "Pasar la aplicación activa al siguiente dispositivo",
+            ["settings.cycleBack"] = "Pasar la aplicación activa al dispositivo anterior",
             ["settings.flyout"] = "Mostrar / ocultar el panel",
+            ["settings.deviceHotkeys"] = "Atajos por dispositivo",
+            ["settings.noDevices"] = "No hay dispositivos de salida disponibles.",
             ["settings.hotkeyHint"] = "Haz clic en el campo y pulsa una combinación (con Ctrl / Alt / Shift / Win). Retroceso la desactiva.",
+            ["settings.hotkeyWaiting"] = "Pulsa la nueva combinación de teclas…",
             ["settings.saved"] = "Guardado.",
             ["settings.hotkeyTaken"] = "No se pudo registrar {0}: otra aplicación ya la usa. Prueba otra.",
             ["settings.off"] = "desactivado",
@@ -280,6 +276,7 @@ public sealed class Loc : INotifyPropertyChanged
             ["settings.resetButton"] = "Restablecer todo",
             ["settings.resetConfirm"] = "¿Eliminar todas las reglas guardadas y devolver todas las aplicaciones al dispositivo de salida del sistema?",
             ["settings.close"] = "Cerrar",
+            ["settings.author"] = "Autor",
         },
         ["pt"] = new()
         {
@@ -326,11 +323,16 @@ public sealed class Loc : INotifyPropertyChanged
             ["settings.general"] = "Geral",
             ["settings.autostart"] = "Iniciar com o Windows",
             ["settings.remember"] = "Lembrar o dispositivo escolhido para cada aplicativo",
+            ["settings.notifications"] = "Mostrar notificações pop-up",
             ["settings.language"] = "Idioma",
             ["settings.hotkeys"] = "Teclas de atalho",
             ["settings.cycle"] = "Mover o aplicativo ativo para o próximo dispositivo",
+            ["settings.cycleBack"] = "Mover o aplicativo ativo para o dispositivo anterior",
             ["settings.flyout"] = "Mostrar / ocultar o painel",
+            ["settings.deviceHotkeys"] = "Atalhos por dispositivo",
+            ["settings.noDevices"] = "Nenhum dispositivo de saída disponível.",
             ["settings.hotkeyHint"] = "Clique no campo e pressione uma combinação (com Ctrl / Alt / Shift / Win). Backspace desativa.",
+            ["settings.hotkeyWaiting"] = "Pressione a nova combinação de teclas…",
             ["settings.saved"] = "Salvo.",
             ["settings.hotkeyTaken"] = "Não foi possível registrar {0} — outro aplicativo já a usa. Tente outra.",
             ["settings.off"] = "desativado",
@@ -343,6 +345,7 @@ public sealed class Loc : INotifyPropertyChanged
             ["settings.resetButton"] = "Redefinir tudo",
             ["settings.resetConfirm"] = "Excluir todas as regras salvas e devolver todos os aplicativos ao dispositivo de saída do sistema?",
             ["settings.close"] = "Fechar",
+            ["settings.author"] = "Autor",
         },
         ["zh"] = new()
         {
@@ -389,11 +392,16 @@ public sealed class Loc : INotifyPropertyChanged
             ["settings.general"] = "常规",
             ["settings.autostart"] = "开机时启动",
             ["settings.remember"] = "记住每个应用选择的设备",
+            ["settings.notifications"] = "显示弹出通知",
             ["settings.language"] = "语言",
             ["settings.hotkeys"] = "快捷键",
             ["settings.cycle"] = "将当前应用切换到下一个输出设备",
+            ["settings.cycleBack"] = "将当前应用切换到上一个输出设备",
             ["settings.flyout"] = "显示 / 隐藏面板",
+            ["settings.deviceHotkeys"] = "按设备的快捷键",
+            ["settings.noDevices"] = "没有可用的输出设备。",
             ["settings.hotkeyHint"] = "点击输入框并按下组合键（需含 Ctrl / Alt / Shift / Win）。按 Backspace 关闭。",
+            ["settings.hotkeyWaiting"] = "请按下新的组合键…",
             ["settings.saved"] = "已保存。",
             ["settings.hotkeyTaken"] = "无法注册 {0}——该组合键已被其他应用占用。请换一个。",
             ["settings.off"] = "关闭",
@@ -406,6 +414,7 @@ public sealed class Loc : INotifyPropertyChanged
             ["settings.resetButton"] = "全部重置",
             ["settings.resetConfirm"] = "删除所有已保存的规则，并将所有应用恢复为系统输出设备？",
             ["settings.close"] = "关闭",
+            ["settings.author"] = "作者",
         },
     };
 }
